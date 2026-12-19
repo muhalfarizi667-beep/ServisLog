@@ -1,0 +1,52 @@
+services:
+  web:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: garasiku-web
+    restart: unless-stopped
+    ports:
+      - "${APP_PORT:-8082}:80"
+    environment:
+      APP_NAME: "${APP_NAME:-ServisLog (GarasiKu)}"
+      DB_HOST: "${DB_HOST:-db}"
+      DB_PORT: "${DB_PORT:-3306}"
+      DB_NAME: "${DB_NAME:-servislog_db}"
+      DB_USER: "${DB_USER:-garasiku_user}"
+      DB_PASS: "${DB_PASS:-garasiku_pass_2026}"
+    volumes:
+      - .:/var/www/html
+    depends_on:
+      db:
+        condition: service_healthy
+    networks:
+      - garasiku-network
+
+  db:
+    image: mysql:8.0
+    container_name: garasiku-db
+    restart: unless-stopped
+    environment:
+      MYSQL_ROOT_PASSWORD: "${DB_ROOT_PASSWORD:-root_garasiku_2026}"
+      MYSQL_DATABASE: "${DB_NAME:-servislog_db}"
+      MYSQL_USER: "${DB_USER:-garasiku_user}"
+      MYSQL_PASSWORD: "${DB_PASS:-garasiku_pass_2026}"
+    volumes:
+      - db_data:/var/lib/mysql
+      - ./database/init.sql:/docker-entrypoint-initdb.d/init.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "mysqladmin ping -h 127.0.0.1 -u root -p$$MYSQL_ROOT_PASSWORD || exit 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 30s
+    networks:
+      - garasiku-network
+
+volumes:
+  db_data:
+    driver: local
+
+networks:
+  garasiku-network:
+    driver: bridge
